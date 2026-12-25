@@ -95,6 +95,8 @@ details.hp{margin:4px 0 6px}details.hp summary{cursor:pointer;color:var(--muted)
   <nav id="nav" class="nav hide">
     <div class="grp g2"><span class="gl">マイスターの塔2</span>
       <button class="tab" data-tab="t2">🗼 塔2 <span class="bdg hide" id="t2-bdg"></span></button></div>
+    <div class="grp"><span class="gl">電工修行</span>
+      <button class="tab" data-tab="dk">💡 週間リーグ</button></div>
     <div class="grp"><span class="gl">マイスターの塔（サイコロ版）</span>
       <button class="tab" data-tab="rk">ランキング</button><button class="tab" data-tab="ra">📣 集合タイム</button><button class="tab" data-tab="rd">レイドの体力</button><button class="tab" data-tab="cup">大会（旧）</button></div>
   </nav>
@@ -126,6 +128,12 @@ details.hp{margin:4px 0 6px}details.hp summary{cursor:pointer;color:var(--muted)
     <details class="hp"><summary>ボタンの説明</summary><p class="st">マイスターの塔2（ver2.1.0〜）の「無限の塔 攻略階数」。上位200人（非表示の人もふくむ）。<br>「非表示」：ランキングに出なくなります（「戻す」で元に戻せます）。「記録を0に」：その人の記録を0Fにします（元に戻せません。その人のゲームの最高記録も、次に通信したとき0になります）。<br>名前が「（名前未送信）」の人は、ver2.1.2より前のゲームで送った人です。次に記録を送ると名前が出ます。</p></details>
     <p><button class="btn small" id="m2-load">読みこむ</button> <button class="btn small tabclose" id="m2-close">閉じる</button> <label><input type="checkbox" id="m2-hid"> 非表示の人だけ</label></p>
     <div id="m2-list"></div>
+  </div>
+  <div id="dk" class="card hide">
+    <div class="big">💡 電工修行 週間リーグ</div>
+    <p class="st">今週の記録です（毎週月曜15時に切りかえ）。「非表示」：順位から外します（「戻す」で元に戻せます）。「今週を消す」：その人の今週のテストと勉強日数を消します。テストをもう一度受けられるようになります（元に戻せません）。</p>
+    <p><button class="btn small" id="dk-load">読みこむ</button></p>
+    <div id="dk-list" style="overflow-x:auto"></div>
   </div>
   <div id="bg" class="card hide">
     <div class="big">🐞 バグ報告</div>
@@ -341,13 +349,25 @@ async function m2Load(){const el=$('#m2-list');el.textContent='読みこみ中�
 if($('#m2-open'))$('#m2-open').onclick=()=>{if(!KEY){toast('先にパスワードで入ってください');return}$('#m2').classList.remove('hide');m2Load()};
 $('#m2-close').onclick=()=>$('#m2').classList.add('hide');$('#m2-load').onclick=m2Load;$('#m2-hid').onchange=m2Load;
 
+/* ===== 電工修行 週間リーグ ===== */
+async function dkLoad(){const el=$('#dk-list');el.textContent='読みこみ中…';
+  try{const j=await rkAdmin({dk:'rank'}),L=j.list||[];
+    el.innerHTML=`<p class="st">登録 ${L.length}人　今週テストを受けた人 ${L.filter(x=>x.sc>=0).length}人</p><table style="width:100%;border-collapse:collapse;font-size:14px"><tr><th align="left">名前</th><th>コード</th><th>テスト</th><th>日数</th><th>伸び</th><th></th></tr>`+L.map(x=>{let w=[];try{w=JSON.parse(x.w)}catch(e){}
+      return `<tr style="border-top:1px solid var(--line);${x.hidden?'opacity:.55':''}"><td>${x.hidden?'（非表示）':''}<b>${esc(rkName(w))}</b><br><small>#${esc(String(x.id).slice(-4).toUpperCase())}</small></td><td align="center">${esc(x.g||'－')}</td><td align="center">${x.sc<0?'未':(x.sc|0)+'/10'}</td><td align="center">${x.dn|0}日</td><td align="center">${x.gr|0}</td><td align="right"><button class="btn small" data-dkh="${esc(x.id)}" data-v="${x.hidden?0:1}">${x.hidden?'戻す':'非表示'}</button> <button class="btn small" data-dkr="${esc(x.id)}">今週を消す</button></td></tr>`}).join('')+'</table>';
+    const run=async(b,m)=>{try{await rkAdmin(b);toast(m);dkLoad()}catch(e){toast(String(e.message||e))}};
+    el.querySelectorAll('[data-dkh]').forEach(b=>b.onclick=()=>run({dk:'hide',id:b.dataset.dkh,hidden:b.dataset.v==='1'},'変更しました'));
+    el.querySelectorAll('[data-dkr]').forEach(b=>b.onclick=()=>{if(confirm('この人の今週の記録を消しますか？（元に戻せません）'))run({dk:'reset',id:b.dataset.dkr},'消しました')})}
+  catch(e){el.textContent='読みこめませんでした：'+(e.message||e)+'（サーバーの更新が終わるまで数分待ってください）'}}
+$('#dk-load').onclick=dkLoad;
+
 /* ===== タブ：塔2（バグ報告とランキングを並べる）が先頭。サイコロ版はうしろ ===== */
 let TAB='';
 function tab(t){if(!KEY){toast('先にパスワードで入ってください');return}TAB=t;document.querySelectorAll('#nav .tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  ['t2','rk','ra','rd','cupbar','create'].forEach(i=>$('#'+i).classList.add('hide'));
+  ['t2','dk','rk','ra','rd','cupbar','create'].forEach(i=>$('#'+i).classList.add('hide'));
   if(t!=='cup'&&!$('#sel').classList.contains('hide'))$('#cup-old').onclick&&$('#cup-old').onclick();
   if(t!=='cup'){$('#app').classList.add('hide');clearInterval(poll)}
   if(t==='t2'){$('#t2a').appendChild($('#bg'));$('#t2b').appendChild($('#m2'));$('#bg').classList.remove('hide');$('#m2').classList.remove('hide');$('#t2').classList.remove('hide');bgLoad();m2Load()}
+  if(t==='dk'){$('#dk').classList.remove('hide');dkLoad()}
   if(t==='rk'){$('#rk').classList.remove('hide');rkLoad()}
   if(t==='ra')raOpen();
   if(t==='rd'){$('#rd').classList.remove('hide');rdApply(0)}
